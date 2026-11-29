@@ -1,0 +1,163 @@
+<div id="preview-monitor-ping" class="viz-dotted-background">
+  <section class="call" aria-label="Sobreposição durante uma chamada">
+    <div class="participants" aria-label="Área de vídeo da chamada">
+      <div class="participant" aria-label="Primeiro participante"><i data-lucide="user-round" aria-hidden="true"></i></div>
+      <div class="participant" aria-label="Segundo participante"><i data-lucide="user-round" aria-hidden="true"></i></div>
+    </div>
+    <div class="monitor" aria-label="It’s Me — Monitor de Conexão">
+      <div class="monitor-row">
+        <div class="reading" aria-live="polite">
+          <span class="indicator" data-state="stable" aria-hidden="true"></span>
+          <strong class="status">Conexão estável</strong>
+          <span class="time" aria-label="Tempo do último ping">34 ms</span>
+        </div>
+        <button type="button" class="details-toggle" aria-expanded="false" aria-controls="preview-monitor-details">Detalhes</button>
+        <button type="button" class="hide-monitor" aria-label="Ocultar monitor">×</button>
+      </div>
+      <div class="details" id="preview-monitor-details" hidden>
+        <span>Último minuto</span>
+        <strong class="misses">0 de 60 pings sem resposta</strong>
+      </div>
+    </div>
+    <button type="button" class="show-monitor" hidden>Mostrar monitor</button>
+  </section>
+</div>
+<style>
+  #preview-monitor-ping {
+    --call-background: light-dark(#e4eaee, #171f25);
+    --video-background: light-dark(#d4dfe6, #25343e);
+    --video-foreground: light-dark(#526a78, #a3bac8);
+    --monitor-background: light-dark(#fcfdfe, #222e38);
+    --monitor-foreground: light-dark(#10202c, #f1f6f9);
+    --quiet-foreground: light-dark(#485d6c, #b8c9d4);
+    --monitor-border: light-dark(#c1d0da, #4a5e6b);
+    --button-hover: light-dark(#e8eff4, #32434e);
+    --stable: light-dark(#147748, #71dba4);
+    --unstable: light-dark(#9d5604, #ffbc71);
+    --unavailable: light-dark(#b82946, #ff8ca0);
+    padding: 16px;
+    font: 14px/1.4 system-ui, sans-serif;
+  }
+  #preview-monitor-ping [hidden] { display: none; }
+  #preview-monitor-ping .call {
+    position: relative;
+    padding: 18px;
+    border-radius: 14px;
+    background: var(--call-background);
+  }
+  #preview-monitor-ping .participants { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  #preview-monitor-ping .participant {
+    min-width: 0;
+    min-height: 195px;
+    display: grid;
+    place-items: center;
+    border-radius: 8px;
+    background: var(--video-background);
+    color: var(--video-foreground);
+  }
+  #preview-monitor-ping .participant svg { width: 32px; height: 32px; stroke-width: 1.5; }
+  #preview-monitor-ping .monitor, #preview-monitor-ping .show-monitor {
+    position: absolute;
+    top: 36px;
+    right: 32px;
+    max-width: calc(100% - 64px);
+  }
+  #preview-monitor-ping .monitor {
+    padding: 6px 8px 6px 12px;
+    border: 1px solid var(--monitor-border);
+    border-radius: 10px;
+    background: var(--monitor-background);
+    opacity: var(--monitor-opacity, 85%);
+    color: var(--monitor-foreground);
+    box-shadow: 0 4px 15px light-dark(#23384926, #050a1259);
+  }
+  #preview-monitor-ping .monitor-row, #preview-monitor-ping .reading {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  #preview-monitor-ping .reading {
+    padding: 4px 7px;
+    border-radius: 6px;
+    background: var(--monitor-background);
+  }
+  #preview-monitor-ping .time { color: var(--quiet-foreground); font-variant-numeric: tabular-nums; }
+  #preview-monitor-ping .indicator { width: 8px; height: 8px; border-radius: 50%; background: var(--stable); }
+  #preview-monitor-ping .indicator[data-state="unstable"] { background: var(--unstable); }
+  #preview-monitor-ping .indicator[data-state="unavailable"] { background: var(--unavailable); }
+  #preview-monitor-ping button {
+    border: 1px solid var(--monitor-border);
+    border-radius: 6px;
+    background: var(--monitor-background);
+    color: var(--monitor-foreground);
+    padding: 4px 8px;
+    font: inherit;
+  }
+  #preview-monitor-ping button:hover { background: var(--button-hover); }
+  #preview-monitor-ping .hide-monitor { border-color: transparent; }
+  #preview-monitor-ping .details {
+    display: grid;
+    gap: 4px;
+    margin-top: 8px;
+    padding: 8px;
+    border-radius: 6px;
+    background: var(--monitor-background);
+    color: var(--quiet-foreground);
+  }
+  #preview-monitor-ping .details strong { color: var(--monitor-foreground); }
+  @media (pointer: coarse) {
+    #preview-monitor-ping button { min-width: 44px; min-height: 44px; }
+  }
+</style>
+<script>
+  (() => {
+    const root = document.getElementById('preview-monitor-ping');
+    const monitor = root.querySelector('.monitor');
+    const toggle = root.querySelector('.details-toggle');
+    const details = root.querySelector('.details');
+    const hide = root.querySelector('.hide-monitor');
+    const show = root.querySelector('.show-monitor');
+    const state = { connection: 'Conexão estável', opacity: 85 };
+    const examples = {
+      'Conexão estável': { color: 'stable', time: '34 ms', misses: 0 },
+      'Conexão oscilando': { color: 'unstable', time: '112 ms', misses: 3 },
+      'Sem resposta': { color: 'unavailable', time: '', misses: 21 },
+    };
+
+    function render() {
+      const reading = examples[state.connection];
+      monitor.style.setProperty('--monitor-opacity', `${state.opacity}%`);
+      root.querySelector('.status').textContent = state.connection;
+      root.querySelector('.indicator').dataset.state = reading.color;
+      const time = root.querySelector('.time');
+      time.hidden = reading.time === '';
+      time.textContent = reading.time;
+      root.querySelector('.misses').textContent = `${reading.misses} de 60 pings sem resposta`;
+    }
+
+    toggle.addEventListener('click', () => {
+      const expanded = details.hidden;
+      details.hidden = !expanded;
+      toggle.textContent = expanded ? 'Recolher' : 'Detalhes';
+      toggle.setAttribute('aria-expanded', String(expanded));
+    });
+    hide.addEventListener('click', () => {
+      monitor.hidden = true;
+      show.hidden = false;
+      show.focus();
+    });
+    show.addEventListener('click', () => {
+      monitor.hidden = false;
+      show.hidden = true;
+      toggle.focus();
+    });
+    render();
+
+    if (globalThis.Tweak) {
+      const tweak = new Tweak({ container: monitor, onChange: render });
+      tweak.addSelect(state, 'connection', { label: 'Estado da conexão', options: Object.keys(examples) });
+      tweak.addSlider(state, 'opacity', { label: 'Opacidade da sobreposição', min: 20, max: 100, unit: '%' });
+    }
+  })();
+</script>
